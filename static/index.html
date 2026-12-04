@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>批量原文改文系统</title>
+    <link rel="stylesheet" href="/static/styles.css?v=20261201-preview-indent-v2" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>批量原文改文系统</h1>
+        <p id="summaryText">本地任务文件按 ID 保存</p>
+      </div>
+      <nav class="tabs" aria-label="页面">
+        <button class="tab active" data-tab="work">处理</button>
+        <button class="tab" data-tab="tasks">任务</button>
+        <button class="tab" data-tab="config">配置</button>
+        <button class="tab" data-tab="knowledge">知识库</button>
+        <button class="tab" data-tab="rules">处理规则</button>
+        <button class="tab" data-tab="siteSubmit">网站提交</button>
+        <button class="tab admin-only" data-tab="accounts">账号管理</button>
+        <button class="tab" data-tab="logs">日志</button>
+        <button id="logoutBtn" class="visitor-only hidden" type="button">退出</button>
+      </nav>
+    </header>
+
+    <section id="loginPanel" class="login-panel hidden">
+      <form id="loginForm" class="login-box">
+        <h2>访问登录</h2>
+        <label>
+          账号
+          <input id="loginUsername" autocomplete="username" />
+        </label>
+        <label>
+          密码
+          <input id="loginPassword" type="password" autocomplete="current-password" />
+        </label>
+        <div class="actions">
+          <button class="primary" type="submit">登录</button>
+        </div>
+        <p id="loginStatus"></p>
+      </form>
+    </section>
+
+    <main>
+      <section id="work" class="panel active">
+        <div class="workspace">
+          <section class="section">
+            <div class="section-title">
+              <h2>批量输入</h2>
+              <span id="platformHint"></span>
+            </div>
+            <div class="control-grid">
+              <label>
+                平台
+                <select id="platformSelect"></select>
+              </label>
+              <label>
+                输入格式
+                <select id="parseModeSelect"></select>
+              </label>
+              <label>
+                列顺序预设
+                <select id="columnPresetSelect"></select>
+              </label>
+              <label>
+                自定义列顺序
+                <input id="columnOrderInput" value="书籍ID,书名,推荐理由,男女频,标签,评级" />
+              </label>
+            </div>
+            <textarea id="inputText" class="input-area" spellcheck="false">7674515088685943832	剧毒老实人想要侵犯小姑？重回5岁我在相亲局杀疯了	污蔑,打脸虐渣,复仇,自己家人出事,反转	女频	现代世情,爽文,重生,擦边	S</textarea>
+            <div class="actions">
+              <button id="processBtn" class="primary">开始处理</button>
+              <button id="refreshBtn">刷新任务</button>
+            </div>
+            <div class="schedule-tools">
+              <label>
+              定时处理时间（北京时间）
+              <input id="scheduleRunAt" type="datetime-local" />
+            </label>
+            <button id="createScheduleBtn">添加定时处理</button>
+            <button id="toggleSchedulesBtn">查看定时处理</button>
+            <button id="cancelSelectedScheduleBtn" disabled title="先在定时列表里选择一条可取消的记录">取消选中定时</button>
+            <button id="deleteSelectedScheduleBtn" class="danger" disabled title="只能删除已取消、已完成或失败的定时记录，任务会保留">删除定时记录</button>
+            </div>
+            <div id="schedulesPanel" class="schedule-panel hidden">
+              <div id="schedulesStatus" class="status-line"></div>
+              <div id="schedulesList" class="schedule-list"></div>
+            </div>
+            <pre id="processResult" class="result-box"></pre>
+          </section>
+
+          <section class="section">
+            <div class="section-title">
+              <h2>任务详情</h2>
+              <span id="detailTitle">未选择</span>
+            </div>
+            <div id="detail" class="detail-empty">点击任务 ID 查看内容</div>
+          </section>
+        </div>
+      </section>
+
+      <section id="tasks" class="panel">
+        <section class="section full">
+          <div class="section-title">
+            <h2>任务列表</h2>
+            <div class="batch-actions">
+              <span id="selectedCount">已选 0 个</span>
+              <span id="batchStatus"></span>
+              <button id="stopProcessBtn" class="danger">暂停全自动</button>
+              <button id="startQueueBtn" class="primary">开启全自动</button>
+              <button id="taskRefreshBtn">刷新</button>
+              <button id="selectAllBtn">全选</button>
+              <button id="clearSelectedBtn">清空</button>
+              <button id="retrySelectedBtn">立即重试选中</button>
+              <button id="retryFailedBtn">重试失败</button>
+              <button id="submitTaskSelectedBtn" class="primary">提交选中</button>
+              <button id="submitTaskAllBtn">提交全部</button>
+              <label class="batch-inline">
+                AI文案数
+                <input id="batchAiCount" type="number" min="1" max="5" value="1" />
+              </label>
+              <button id="updateAiCountSelectedBtn">调整选中</button>
+              <button id="updateAiCountPendingBtn">调整待处理</button>
+              <select id="ruleApplyScope" aria-label="智能排版范围">
+                <option value="both">智能排版原文+全部AI</option>
+                <option value="original">只排版原文</option>
+                <option value="ai">只排版全部AI</option>
+              </select>
+              <button id="applyRulesSelectedBtn">智能排版选中</button>
+              <button id="applyRulesAllBtn">智能排版全部</button>
+              <button id="cancelLayoutJobBtn" hidden>停止排版</button>
+              <button type="button" id="deleteSelectedBtn" class="danger">删除选中</button>
+              <button type="button" id="permanentDeleteSelectedBtn" class="danger local-admin-only">永久删除选中</button>
+              <button type="button" id="deleteFailedBtn" class="danger">删除失败</button>
+              <button type="button" id="deleteAllBtn" class="danger">删除全部</button>
+            </div>
+          </div>
+          <div class="task-view-tools">
+            <span id="taskViewLabel">默认视图：今天推送 + 历史未完成</span>
+            <span id="taskSyncStatus"></span>
+            <label class="task-id-search">
+              搜索ID
+              <input id="taskIdSearchInput" type="search" inputmode="numeric" placeholder="输入书籍ID" />
+            </label>
+            <button id="taskIdSearchBtn">查询</button>
+            <input id="taskDateInput" type="date" />
+            <button id="taskTodayBtn">今天</button>
+            <button id="taskPrevDayBtn">前一天</button>
+            <button id="taskNextDayBtn">后一天</button>
+            <button id="taskDateViewBtn">查看日期</button>
+            <button id="taskDefaultViewBtn">默认视图</button>
+          </div>
+          <pre id="realtimeStatus" class="result-box">实时动态等待同步...</pre>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th><input id="selectAllTasks" type="checkbox" aria-label="全选任务" /></th>
+                  <th>ID</th>
+                  <th>书名</th>
+                  <th>平台</th>
+                  <th>解析</th>
+                <th>入库 / 预约 / 开始</th>
+                  <th>风格</th>
+                  <th>男女频</th>
+                  <th>AI判断</th>
+                  <th>原文</th>
+                  <th>AI文案</th>
+                  <th>网站提交</th>
+                  <th>状态</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="tasksBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section id="config" class="panel">
+        <div class="config-grid">
+          <section class="section">
+            <div class="section-title"><h2>自动处理</h2></div>
+            <div class="control-grid two">
+              <label>
+                原文接口地址
+                <input id="fetchEndpoint" />
+              </label>
+              <label>
+                截取字数
+                <input id="fetchMaxTxt" type="number" min="1" value="4000" />
+              </label>
+              <label>
+                原文最少字数
+                <input id="workflowMinOriginalChars" type="number" min="0" value="2000" />
+              </label>
+              <label>
+                默认AI文案数量
+                <input id="aiCountDefault" type="number" min="1" max="20" value="1" />
+              </label>
+              <label>
+                最大AI文案数量
+                <input id="aiCountMax" type="number" min="1" max="20" value="5" />
+              </label>
+              <label>
+                抓取并发
+                <input id="fetchConcurrency" type="number" min="1" value="4" />
+              </label>
+              <label>
+                抓取重试
+                <input id="fetchRetries" type="number" min="0" value="1" />
+              </label>
+              <label>
+                抓取超时
+                <input id="fetchTimeout" type="number" min="1" value="30" />
+              </label>
+              <label>
+                自动提交每批本数
+                <input id="autoSubmitBatchSize" type="number" min="1" max="100" value="12" />
+              </label>
+              <label>
+                自动提交最多等待秒数
+                <input id="autoSubmitFlushSeconds" type="number" min="1" max="60" value="5" />
+              </label>
+              <label>
+                默认处理行数
+                <input id="processLineCount" type="number" min="1" value="5" />
+              </label>
+              <label>
+                锚点行数
+                <input id="anchorLineCount" type="number" min="0" value="5" />
+              </label>
+              <label>
+                改文温度
+                <input id="rewriteTemp" type="number" step="0.01" min="0" max="2" value="0.45" />
+              </label>
+              <label>
+                改文方案
+                <select id="rewriteStrategy">
+                  <option value="instruction">指令改文</option>
+                  <option value="opening_instruction">开头词 + 指令改文</option>
+                  <option value="high_imitation">高仿文章改文</option>
+                </select>
+              </label>
+              <label>
+                出文轮换顺序
+                <input id="methodSequenceInput" placeholder="high_imitation,opening_instruction,instruction" />
+              </label>
+              <div class="form-wide">
+                <div class="field-title">AI文案处理优先方案</div>
+                <div id="aiSlotMethods" class="slot-method-grid"></div>
+              </div>
+              <label>
+                默认改文模板
+                <select id="rewriteTemplateSelect"></select>
+              </label>
+              <label>
+                开头词选择
+                <select id="openingPhraseMode">
+                  <option value="auto">自动匹配</option>
+                  <option value="off">不使用</option>
+                </select>
+              </label>
+              <label>
+                高仿参考选择
+                <select id="highImitationMode">
+                  <option value="auto">自动匹配</option>
+                  <option value="off">不使用</option>
+                </select>
+              </label>
+            </div>
+            <div class="toggles">
+              <label><input id="workflowAutoClassify" type="checkbox" /> 自动补齐风格/男女频</label>
+              <label><input id="workflowAutoFetch" type="checkbox" /> 自动抓取原文</label>
+              <label><input id="workflowAutoRewrite" type="checkbox" /> 抓取后自动生成AI文案</label>
+              <label><input id="workflowAutoSubmit" type="checkbox" /> 改文后自动提交网站</label>
+              <label><input id="workflowAutoSyncStyles" type="checkbox" /> 处理前自动同步网站风格</label>
+              <label><input id="workflowAutoReclassifyStyle" type="checkbox" /> 风格失效后自动重新判断</label>
+              <label class="local-admin-only"><input id="storageAutoCleanup" type="checkbox" /> 自动清理旧任务（全局）</label>
+            </div>
+            <div class="form-wide integration-panel local-admin-only">
+              <div class="field-title">接口开关</div>
+              <div class="toggles">
+                <label><input id="integrationWorkbenchPushEnabled" type="checkbox" /> 书单爬取数据显示 - 最终版推送</label>
+                <label><input id="integrationBookIdFetchEnabled" type="checkbox" /> 书城ID接口自动获取</label>
+              </div>
+              <div class="control-grid two">
+                <label>
+                  书城ID接口地址
+                  <input id="bookIdFetchUrl" />
+                </label>
+                <label>
+                  书城ID平台ID
+                  <input id="bookIdFetchPlatformId" value="2" />
+                </label>
+                <label>
+                  获取间隔(分钟)
+                  <input id="bookIdFetchInterval" type="number" min="1" value="5" />
+                </label>
+              </div>
+              <div class="actions">
+                <button id="runBookIdFetchBtn" type="button">立即获取一次</button>
+                <span id="bookIdFetchStatus" class="muted"></span>
+              </div>
+            </div>
+            <div class="control-grid two local-admin-only">
+              <label>
+                旧任务保留天数（按创建时间）
+                <input id="cleanupKeepDays" type="number" min="1" max="365" value="3" />
+              </label>
+              <label>
+                自动清理检查间隔（小时）
+                <input id="cleanupIntervalHours" type="number" min="1" max="8760" value="1" />
+              </label>
+            </div>
+            <label>
+              改文提示词
+              <textarea id="rewritePrompt" class="small-area" spellcheck="false"></textarea>
+            </label>
+            <div class="actions">
+              <button id="saveWorkflowBtn" class="primary">保存自动处理配置</button>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-title"><h2>AI接口配置</h2></div>
+            <div class="control-grid two">
+              <label>
+                API地址
+                <input id="aiBaseUrl" />
+              </label>
+              <label>
+                API Key
+                <input id="aiApiKey" type="password" autocomplete="off" />
+              </label>
+              <label>
+                模型名
+                <input id="aiModel" />
+              </label>
+              <label>
+                超时(秒)
+                <input id="aiTimeout" type="number" min="1" value="180" />
+              </label>
+              <label>
+                最大并发
+                <input id="aiConcurrency" type="number" min="1" value="6" />
+              </label>
+              <label>
+                重试次数
+                <input id="aiRetries" type="number" min="0" value="2" />
+              </label>
+              <label>
+                max_tokens
+                <input id="aiMaxTokens" type="number" min="1" value="1200" />
+              </label>
+              <label>
+                temperature
+                <input id="aiTemperature" type="number" step="0.01" min="0" max="2" value="0.45" />
+              </label>
+              <label>
+                top_p
+                <input id="aiTopP" type="number" step="0.01" min="0" max="1" value="0.9" />
+              </label>
+              <label>
+                presence
+                <input id="aiPresence" type="number" step="0.01" value="0" />
+              </label>
+              <label>
+                frequency
+                <input id="aiFrequency" type="number" step="0.01" value="0" />
+              </label>
+            </div>
+            <div class="toggles">
+              <label><input id="aiStream" type="checkbox" /> 流式响应</label>
+              <label><input id="aiJsonMode" type="checkbox" /> JSON模式</label>
+              <label><input id="aiEnableThinking" type="checkbox" /> 启用思考</label>
+              <label><input id="aiDisableThinking" type="checkbox" /> 禁用思考</label>
+              <label><input id="aiForceSerial" type="checkbox" /> 批量强制串行</label>
+            </div>
+            <div class="mode-panel">
+              <div class="field-title">敏感词AI发送方式</div>
+              <div id="sensitiveModeConfigMount"></div>
+            </div>
+            <label>
+              额外JSON
+              <textarea id="aiExtraJson" class="small-area mono" spellcheck="false"></textarea>
+            </label>
+            <div class="actions">
+              <button id="saveAiConfigBtn" class="primary">保存AI配置</button>
+              <button id="testAiBtn">测试接口</button>
+              <span id="aiTestStatus"></span>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-title"><h2>API预设库</h2></div>
+            <div class="control-grid two">
+              <label>
+                当前预设
+                <select id="presetSelect"></select>
+              </label>
+              <label>
+                预设名称
+                <input id="presetName" placeholder="例如：分类模型1" />
+              </label>
+              <label>
+                风格/男女频模型
+                <select id="classifierSelect"></select>
+              </label>
+              <label>
+                原文改文模型
+                <select id="rewriteSelect"></select>
+              </label>
+              <label>
+                敏感词修复模型
+                <select id="sensitiveFixSelect"></select>
+              </label>
+            </div>
+            <div class="actions">
+              <button id="applyPresetBtn">应用预设</button>
+              <button id="savePresetBtn">保存当前为预设</button>
+              <button id="deletePresetBtn">删除当前预设</button>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-title"><h2>平台表</h2></div>
+            <textarea id="platformsText" class="json-area" spellcheck="false"></textarea>
+          </section>
+
+          <section class="section">
+            <div class="section-title"><h2>固定风格类型</h2></div>
+            <textarea id="stylesText" class="json-area" spellcheck="false"></textarea>
+          </section>
+        </div>
+        <div class="actions config-actions">
+          <button id="saveConfigBtn" class="primary">保存配置</button>
+          <span id="configStatus"></span>
+        </div>
+      </section>
+
+      <section id="knowledge" class="panel">
+        <section class="section full">
+          <div class="section-title">
+            <h2>三大知识库</h2>
+            <span>资料库只供 AI 自动取用，任务处理仍然全自动</span>
+          </div>
+          <div id="knowledgeSummary" class="knowledge-summary"></div>
+        </section>
+        <div class="knowledge-layout">
+          <section class="section">
+            <div class="section-title"><h2>资料列表</h2></div>
+            <div class="control-grid two">
+              <label>
+                资料库
+                <select id="libraryTypeSelect">
+                  <option value="high_imitation">高仿文章库</option>
+                  <option value="opening_phrases">爆款开头词库</option>
+                  <option value="rewrite_templates">批量改文指令库</option>
+                </select>
+              </label>
+              <label>
+                搜索
+                <input id="librarySearchInput" placeholder="按名称、分类、标签查找" />
+              </label>
+            </div>
+            <select id="libraryItemSelect" class="list-select" size="14"></select>
+            <div class="actions">
+              <button id="addLibraryItemBtn">新增条目</button>
+              <button id="duplicateLibraryItemBtn">复制条目</button>
+              <button id="deleteLibraryItemBtn" class="danger">删除条目</button>
+            </div>
+            <div class="actions">
+              <button id="normalizeOpeningBtn">矫正旧开头词库</button>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-title">
+              <h2>条目编辑</h2>
+              <span id="knowledgeStatus"></span>
+            </div>
+            <div id="libraryForm" class="form-stack"></div>
+            <label>
+              AI优化要求
+              <textarea id="promptImproveGoal" class="small-area" spellcheck="false" placeholder="例如：让用户提示词更适合短视频小说开头改文，保留变量，不要让AI只返回一小段"></textarea>
+            </label>
+            <div class="actions">
+              <button id="saveLibraryItemBtn" class="primary">保存当前条目</button>
+              <button id="optimizeLibraryItemBtn">AI帮我优化</button>
+            </div>
+          </section>
+        </div>
+        <section id="openingAnalyzerSection" class="section full hidden">
+          <div class="section-title">
+            <h2>爆款开头拆解入库</h2>
+            <span id="openingAnalyzeStatus"></span>
+          </div>
+          <div class="control-grid two">
+            <label>
+              适用风格类型
+              <select id="openingAnalyzeStyle">
+                <option value="">AI自动选择适用风格</option>
+              </select>
+            </label>
+            <label>
+              补充要求
+              <input id="openingAnalyzeExtra" placeholder="例如：更适合短视频小说开头，保留槽位，不要写成正文" />
+            </label>
+          </div>
+          <label>
+            爆款开头原文
+            <textarea id="openingSourceText" class="large-area" spellcheck="false" placeholder="粘贴爆款文案，AI会拆成可入库的开头词骨架"></textarea>
+          </label>
+          <label>
+            拆解结果
+            <textarea id="openingAnalyzeResult" class="large-area" spellcheck="false" placeholder="AI拆解后会显示在这里，确认后加入开头词库"></textarea>
+          </label>
+          <div class="actions">
+            <button id="openingAnalyzeBtn" class="primary">AI拆解开头词</button>
+            <button id="openingSaveAnalyzedBtn">确认加入开头词库</button>
+            <button id="openingClearAnalyzeBtn">清空</button>
+          </div>
+        </section>
+        <div class="actions config-actions">
+          <button id="saveKnowledgeConfigBtn" class="primary">保存知识库配置</button>
+          <span id="knowledgeSaveStatus"></span>
+        </div>
+      </section>
+
+      <section id="rules" class="panel">
+        <section class="section full">
+          <div class="section-title">
+            <h2>系统处理规则</h2>
+            <span>抓取原文后自动处理，AI 返回后也自动处理</span>
+          </div>
+          <div class="control-grid two">
+            <label>
+              规则类型
+              <select id="ruleTypeSelect">
+                <option value="sensitive">敏感词规则</option>
+                <option value="layout_rules">智能排版规则</option>
+                <option value="chapter_exact_rules">章节清洗：整行删除</option>
+                <option value="chapter_inline_rules">章节清洗：行内命中</option>
+              </select>
+            </label>
+            <label>
+              当前说明
+              <input id="ruleHelpText" value="添加规则后点保存规则，再点保存配置" disabled />
+            </label>
+          </div>
+        </section>
+        <div class="rules-layout">
+          <section class="section">
+            <div class="section-title">
+              <h2>规则编辑</h2>
+              <span id="ruleEditorStatus"></span>
+            </div>
+            <div id="ruleManager" class="form-stack"></div>
+            <div class="actions">
+              <button id="saveRuleEditorBtn" class="primary">保存当前规则</button>
+              <button id="previewRuleBtn">预览处理效果</button>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-title"><h2>规则预览</h2></div>
+            <div id="ruleAiAssistantBox" class="assistant-box">
+              <div class="section-title compact">
+                <h2 id="ruleAiTitle">规则AI助手</h2>
+                <span id="ruleAiStatus"></span>
+              </div>
+              <label>
+                AI处理样本文案
+                <textarea id="ruleAiSample" class="large-area" spellcheck="false" placeholder="粘贴一段需要分析的原文或AI文案"></textarea>
+              </label>
+              <label>
+                AI处理要求
+                <textarea id="ruleAiGoal" class="small-area" spellcheck="false" placeholder="例如：帮我提取需要删除的敏感词；或识别章节序号规则；或建议排版参数"></textarea>
+              </label>
+              <div class="actions">
+                <button id="ruleAiSuggestBtn" class="primary">AI生成当前规则</button>
+                <button id="ruleAiApplyBtn">加入对应规则</button>
+              </div>
+              <div id="ruleAiResult" class="suggestion-box">AI生成后会显示待加入规则。</div>
+            </div>
+            <label>
+              测试文本
+              <textarea id="rulePreviewInput" class="input-area" spellcheck="false" placeholder="粘贴一段原文或AI文案，可直接使用当前页面设置预览"></textarea>
+            </label>
+            <label>
+              预览结果
+              <textarea id="rulePreviewOutput" class="input-area" spellcheck="false" readonly></textarea>
+            </label>
+            <div id="layoutPreviewPanel" hidden>
+              <label>模拟显示效果（两字缩进仅用于模拟）</label>
+              <div id="layoutPreviewStats" class="notice"></div>
+              <div id="layoutPreviewVisual" style="overflow:auto;max-height:420px;padding:12px;background:#fff;border:1px solid #d1d9e6;border-radius:4px"></div>
+            </div>
+          </section>
+        </div>
+        <div class="actions config-actions">
+          <button id="saveRulesConfigBtn" class="primary">保存处理规则配置</button>
+          <span id="rulesSaveStatus"></span>
+        </div>
+      </section>
+
+      <section id="siteSubmit" class="panel">
+        <section class="section full">
+          <div class="section-title">
+            <h2>网站提交闭环</h2>
+            <span id="siteSubmitStatus">按任务平台、男女频、风格类型自动分组上传</span>
+          </div>
+          <div class="control-grid">
+            <label>
+              网站地址
+              <input id="webBaseUrl" placeholder="http://two.121w.com/tttadmin/booklist.php" />
+            </label>
+            <label>
+              账号
+              <input id="webUsername" />
+            </label>
+            <label>
+              密码
+              <input id="webPassword" type="password" placeholder="留空表示不修改已保存密码" />
+            </label>
+            <label>
+              浏览器模式
+              <select id="webBrowserMode">
+                <option value="headless">后台执行</option>
+                <option value="visible">可视化执行</option>
+              </select>
+            </label>
+            <label>
+              Python路径
+              <input id="webPythonPath" />
+            </label>
+            <label>
+              浏览器路径
+              <input id="webBrowserPath" placeholder="可留空，或指向 chrome.exe" />
+            </label>
+            <label>
+              并发组数
+              <input id="webWorkers" type="number" min="1" max="4" />
+            </label>
+            <label>
+              重试次数
+              <input id="webRetries" type="number" min="0" max="5" />
+            </label>
+            <label>
+              最小文件字节
+              <input id="webMinFileSize" type="number" min="0" />
+            </label>
+            <label>
+              默认配置档
+              <select id="webProfileSelect"></select>
+            </label>
+            <label class="inline-check">
+              <input id="webEnabled" type="checkbox" />
+              启用网站提交
+            </label>
+            <label class="inline-check">
+              <input id="webSkipSubmitted" type="checkbox" />
+              跳过已提交
+            </label>
+          </div>
+          <div class="actions">
+            <label class="inline-check"><input class="web-version" value="original" type="checkbox" /> 原文</label>
+            <label class="inline-check"><input class="web-version" value="ai1" type="checkbox" /> AI1</label>
+            <label class="inline-check"><input class="web-version" value="ai2" type="checkbox" /> AI2</label>
+            <label class="inline-check"><input class="web-version" value="ai3" type="checkbox" /> AI3</label>
+          </div>
+          <div class="version-profile-bindings">
+            <div class="binding-title">版本对应配置档</div>
+            <label>
+              原文
+              <select id="webBindOriginal"></select>
+            </label>
+            <label>
+              AI1
+              <select id="webBindAi1"></select>
+            </label>
+            <label>
+              AI2
+              <select id="webBindAi2"></select>
+            </label>
+            <label>
+              AI3
+              <select id="webBindAi3"></select>
+            </label>
+            <div class="binding-note">每个版本可以单独选配置，也可以重复使用同一个配置；留空就跟随默认配置档。</div>
+          </div>
+          <div class="actions">
+            <button id="saveWebSubmitConfigBtn" class="primary">保存网站提交配置</button>
+            <button id="webEnvCheckBtn">环境自检</button>
+            <button id="testVisibleWebBtn">有头测试网站流程</button>
+            <button id="syncWebProfilesBtn">同步网站配置档</button>
+            <button id="syncWebStylesBtn">同步网站风格类型</button>
+            <button id="previewWebSelectedBtn">预览选中分组</button>
+            <button id="previewWebAllBtn">预览全部分组</button>
+            <button id="clearWebPreviewBtn">隐藏预览</button>
+            <button id="submitWebSelectedBtn" class="primary">提交选中</button>
+            <button id="submitWebAllBtn">提交全部</button>
+            <button id="retryWebFailedBtn">重试提交失败</button>
+          </div>
+          <div class="site-submit-summary">
+            <div>配置档：<b id="webProfileCount">0</b></div>
+            <div>风格映射：<b id="webStyleCount">0</b></div>
+            <div>密码：<b id="webPasswordState">未保存</b></div>
+          </div>
+          <div id="siteSubmitGroups" class="site-submit-groups"></div>
+        </section>
+      </section>
+
+      <section id="accounts" class="panel admin-only">
+        <section class="section full">
+          <div class="actions">
+            <span id="adminSwitchStatus" class="status-line">未切换访问用户</span>
+            <button id="clearAdminSwitchBtn">退出切换</button>
+          </div>
+          <div class="section-title">
+            <h2>账号管理</h2>
+            <span>访客地址登录有效期 30 天</span>
+          </div>
+          <div class="control-grid">
+            <label>
+              账号
+              <input id="accountUsername" />
+            </label>
+            <label>
+              昵称
+              <input id="accountDisplayName" />
+            </label>
+            <label>
+              初始密码
+              <input id="accountPassword" type="password" />
+            </label>
+          </div>
+          <div class="actions">
+            <button id="createAccountBtn" class="primary">新增账号</button>
+            <button id="refreshAccountsBtn">刷新账号</button>
+          </div>
+          <div id="accountsStatus" class="status-line"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>账号</th>
+                  <th>昵称</th>
+                  <th>状态</th>
+                  <th>创建时间</th>
+                  <th>最近登录</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="accountsBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section id="logs" class="panel">
+        <section class="section full">
+          <div class="section-title">
+            <h2>处理日志</h2>
+            <button id="logsRefreshBtn">刷新</button>
+          </div>
+          <div id="logsList" class="logs-list"></div>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="taskLayoutPreviewDialog" class="task-layout-preview" aria-labelledby="taskLayoutPreviewTitle">
+      <header class="task-layout-preview-header">
+        <div>
+          <h2 id="taskLayoutPreviewTitle">预览智能排版</h2>
+          <div id="taskLayoutPreviewBook" class="muted"></div>
+        </div>
+        <button id="closeTaskLayoutPreviewBtn" type="button" aria-label="关闭排版预览">关闭</button>
+      </header>
+      <div class="task-layout-preview-body">
+        <div class="task-layout-preview-controls">
+          <label>文案版本<select id="taskLayoutPreviewVersion"></select></label>
+          <label>模拟字体<select id="taskLayoutPreviewFont"></select></label>
+          <label>每行目标字宽<input id="taskLayoutPreviewColumns" type="number" min="6" max="80" value="17" /></label>
+          <label>智能排版范围<select id="taskLayoutPreviewRange"><option value="all">全文</option><option value="prefix">清理后的前 N 行</option></select></label>
+          <label>前 N 行<input id="taskLayoutPreviewLines" type="number" min="1" max="200000" value="20" disabled /></label>
+        </div>
+        <div class="task-layout-preview-toolbar">
+          <label class="task-layout-preview-check"><input id="taskLayoutPreviewEnabled" type="checkbox" />启用智能排版</label>
+          <label class="task-layout-preview-check"><input id="taskLayoutPreviewPairFill" type="checkbox" />必要时补齐对话符号</label>
+          <button id="runTaskLayoutPreviewBtn" type="button" class="primary">重新模拟</button>
+          <div class="task-layout-preview-view" aria-label="预览显示方式">
+            <button id="taskLayoutPreviewReadingBtn" type="button" class="active" aria-pressed="true">模拟阅读（显示两字缩进）</button>
+            <button id="taskLayoutPreviewTextBtn" type="button" aria-pressed="false">实际文本（不含缩进）</button>
+          </div>
+        </div>
+        <div class="task-layout-preview-note">模拟阅读时，每段首行显示两个字宽空白，用于查看排版效果；实际文本的行首空格已清理。参数只用于本次预览，调整后请点击“重新模拟”。</div>
+        <div id="taskLayoutPreviewStatus" class="status-line" role="status" aria-live="polite"></div>
+        <div id="taskLayoutPreviewResults" hidden>
+          <div id="taskLayoutPreviewStats" class="task-layout-preview-stats"></div>
+          <div class="task-layout-preview-grid">
+            <section class="task-layout-preview-pane" aria-labelledby="taskLayoutPreviewBasicTitle">
+              <h3 id="taskLayoutPreviewBasicTitle">基础处理后</h3>
+              <div class="task-layout-preview-scroll">
+                <div id="taskLayoutPreviewBasicReader" class="task-layout-preview-reader"></div>
+                <pre id="taskLayoutPreviewBasicText" class="task-layout-preview-text" hidden></pre>
+                <button id="taskLayoutPreviewBasicMore" type="button" class="task-layout-preview-more" hidden>显示更多</button>
+              </div>
+            </section>
+            <section class="task-layout-preview-pane" aria-labelledby="taskLayoutPreviewSmartTitle">
+              <h3 id="taskLayoutPreviewSmartTitle">智能排版后</h3>
+              <div class="task-layout-preview-scroll">
+                <div id="taskLayoutPreviewSmartReader" class="task-layout-preview-reader"></div>
+                <pre id="taskLayoutPreviewSmartText" class="task-layout-preview-text" hidden></pre>
+                <button id="taskLayoutPreviewSmartMore" type="button" class="task-layout-preview-more" hidden>显示更多</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <script src="/static/app.js?v=20261202-orphan-layout"></script>
+  </body>
+</html>

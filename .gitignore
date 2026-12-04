@@ -1,0 +1,22 @@
+# Local settings and credentials
+.env
+.env.*
+/config/*
+!/config/platforms.json
+!/config/styles.json
+!/config/sensitive.json
+!/config/knowledge/
+/config/knowledge/*
+!/config/knowledge/*.json
+
+# User content and local runtime
+/data/
+/runtime/
+/artifacts/
+/backups/
+/.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log

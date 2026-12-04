@@ -1,0 +1,62 @@
+[
+  {
+    "id": "1",
+    "name": "黑岩付费",
+    "visible": true
+  },
+  {
+    "id": "2",
+    "name": "番茄付费",
+    "visible": true
+  },
+  {
+    "id": "3",
+    "name": "七猫付费",
+    "visible": true
+  },
+  {
+    "id": "4",
+    "name": "点众付费",
+    "visible": true
+  },
+  {
+    "id": "6",
+    "name": "阅文付费",
+    "visible": false
+  },
+  {
+    "id": "7",
+    "name": "番茄免费",
+    "visible": true
+  },
+  {
+    "id": "15",
+    "name": "知乎付费",
+    "visible": true
+  },
+  {
+    "id": "20",
+    "name": "掌阅付费",
+    "visible": true
+  },
+  {
+    "id": "26",
+    "name": "卓越付费",
+    "visible": true
+  },
+  {
+    "id": "29",
+    "name": "九州书城",
+    "visible": true
+  },
+  {
+    "id": "31",
+    "name": "掌文付费",
+    "visible": true
+  },
+  {
+    "id": "36",
+    "name": "刚刚好",
+    "visible": true
+  }
+]
